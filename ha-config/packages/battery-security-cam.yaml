@@ -1,0 +1,81 @@
+# Example HA package — battery security cam
+#
+# Copy to your Home Assistant config/packages/ and fix entity IDs after
+# MQTT discovery creates devices (Settings → Devices & Services → MQTT).
+#
+# Requires: MQTT integration, mobile_app notify target configured.
+
+battery_security_cam:
+
+  automation:
+
+    - id: doorbell_visitor
+      alias: "Battery cam: doorbell pressed"
+      description: High-priority notification on button press
+      trigger:
+        - platform: state
+          entity_id: binary_sensor.front_door_doorbell_button
+          to: "on"
+      action:
+        - service: notify.mobile_app
+          data:
+            title: "Doorbell"
+            message: "Someone at the front door"
+            data:
+              image: "/api/camera_proxy/camera.front_door_doorbell_main"
+
+    - id: doorbell_motion
+      alias: "Battery cam: PIR motion"
+      description: Lower-priority motion notification when PIR armed
+      trigger:
+        - platform: state
+          entity_id: binary_sensor.front_door_doorbell_motion
+          to: "on"
+      condition:
+        - condition: state
+          entity_id: switch.front_door_doorbell_motion_armed
+          state: "on"
+      action:
+        - service: notify.mobile_app
+          data:
+            title: "Front door motion"
+            message: "Motion detected at the door"
+            data:
+              image: "/api/camera_proxy/camera.front_door_doorbell_main"
+
+    - id: doorbell_motion_arm_off_night
+      alias: "Battery cam: disable PIR at night"
+      trigger:
+        - platform: time
+          at: "23:00:00"
+      action:
+        - service: switch.turn_off
+          target:
+            entity_id: switch.front_door_doorbell_motion_armed
+
+    - id: doorbell_motion_arm_on_morning
+      alias: "Battery cam: enable PIR in morning"
+      trigger:
+        - platform: time
+          at: "07:00:00"
+      action:
+        - service: switch.turn_on
+          target:
+            entity_id: switch.front_door_doorbell_motion_armed
+
+    - id: doorbell_low_battery
+      alias: "Battery cam: low battery warning"
+      trigger:
+        - platform: numeric_state
+          entity_id: sensor.front_door_doorbell_battery
+          below: 20
+      action:
+        - service: notify.mobile_app
+          data:
+            title: "Doorbell battery low"
+            message: "Charge the front door doorbell soon (below 20%)"
+
+  # Uncomment and set notify service name after configuring mobile_app:
+  #
+  # notify.mobile_app → replace with notify.mobile_app_<your_device_name>
+  # Entity IDs → update after first MQTT discovery (Developer Tools → States)
